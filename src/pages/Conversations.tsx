@@ -191,7 +191,7 @@ export default function Conversations() {
           </div>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar persona…" className="input mt-3 !py-1.5 !text-[12.5px]" />
         </div>
-        <div className="flex-1 overflow-y-auto">
+        <div data-tour="conv-list" className="flex-1 overflow-y-auto">
           {list.length === 0 && (
             <div className="p-5">
               <EmptyState icon={<MessagesSquare size={24} />} title="No hay conversaciones" body={"Cuando un deudor responda por WhatsApp,\naparecerá aquí."} />
@@ -318,7 +318,7 @@ export default function Conversations() {
 
             {/* Sugerencia IA */}
             {suggestion && sel.status !== "CLOSED" && (
-              <div className="px-4 pt-3 shrink-0 bg-white">
+              <div data-tour="ai-suggest" className="px-4 pt-3 shrink-0 bg-white">
                 <div className={`anim-pop rounded-[14px] border p-3.5 ${suggestion.shouldEscalate ? "border-warn/40 bg-warn-soft/50" : "border-navy2/30 bg-sky/60"}`}>
                   <div className="flex items-center gap-2 mb-2">
                     <Bot size={14} className="text-navy2" />
@@ -350,7 +350,7 @@ export default function Conversations() {
             )}
 
             {/* Acciones rápidas + composer */}
-            <div className="p-3.5 border-t border-line bg-white shrink-0 space-y-2.5">
+            <div data-tour="quick-actions" className="p-3.5 border-t border-line bg-white shrink-0 space-y-2.5">
               <div className="flex flex-wrap gap-1.5">
                 <button className="btn-outline btn-sm !text-[11.5px]" onClick={() => { setPForm({ amount: balance > 0 ? Math.ceil(balance / 3) : 100000, date: new Date(Date.now() + 7 * 86_400_000).toISOString(), installments: 1 }); setPromiseModal(true); }}>
                   <CalendarPlus size={13} /> Proponer acuerdo
@@ -375,6 +375,7 @@ export default function Conversations() {
 
               <div className="flex items-end gap-2">
                 <button
+                  data-tour="btn-suggest"
                   className="p-2.5 rounded-[11px] bg-sky text-navy2 hover:bg-navy2 hover:text-white transition cursor-pointer shrink-0"
                   title="Generar respuesta ética con IA"
                   onClick={generate}

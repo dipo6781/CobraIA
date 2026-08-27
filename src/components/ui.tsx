@@ -91,9 +91,9 @@ export function Avatar({ name, size = 38 }: { name: string; size?: number }) {
 }
 
 // ─── Modal / Drawer / Confirm ───
-export function Modal({ open, onClose, title, subtitle, children, footer, width = "max-w-lg" }: {
+export function Modal({ open, onClose, title, subtitle, children, footer, width = "max-w-lg", tour }: {
   open: boolean; onClose: () => void; title: string; subtitle?: string;
-  children: ReactNode; footer?: ReactNode; width?: string;
+  children: ReactNode; footer?: ReactNode; width?: string; tour?: string;
 }) {
   useEffect(() => {
     if (!open) return;
@@ -107,7 +107,7 @@ export function Modal({ open, onClose, title, subtitle, children, footer, width 
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6">
+    <div data-tour={tour} className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6">
       <div className="absolute inset-0 bg-abyss/55 backdrop-blur-[2px]" onClick={onClose} />
       <div className={`anim-pop relative w-full ${width} bg-white rounded-t-[20px] sm:rounded-[18px] border border-line shadow-2xl max-h-[92vh] flex flex-col`}>
         <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-4 border-b border-line">

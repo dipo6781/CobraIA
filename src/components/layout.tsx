@@ -3,9 +3,10 @@ import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, Building2, Users, FileText, CalendarCheck, MessageCircle, Wallet,
   Megaphone, Sparkles, BarChart3, ShieldCheck, Settings, LogOut, Menu, X,
-  Search, RotateCcw, ChevronRight,
+  Search, RotateCcw, ChevronRight, GraduationCap,
 } from "lucide-react";
 import { useApp } from "../lib/store";
+import { useTour } from "./tutorial";
 import type { Session } from "../lib/store";
 import { ROLE_LABEL, windowState, daysUntil, money } from "../lib/core";
 import { Avatar, Badge, ToastHost } from "./ui";
@@ -18,20 +19,21 @@ interface NavItem {
   icon: React.ComponentType<{ size?: number | string }>;
   group: string;
   roles: readonly string[];
+  tour?: string;
 }
 
 const NAV: NavItem[] = [
   { to: "/", label: "Inicio", icon: LayoutDashboard, group: "", roles: ALL },
   { to: "/clientes", label: "Clientes", icon: Building2, group: "Cartera", roles: ["ADMIN", "SUPERVISOR"] },
-  { to: "/deudores", label: "Deudores", icon: Users, group: "Cartera", roles: ["ADMIN", "SUPERVISOR", "AGENT", "CLIENT"] },
+  { to: "/deudores", label: "Deudores", icon: Users, group: "Cartera", roles: ["ADMIN", "SUPERVISOR", "AGENT", "CLIENT"], tour: "nav-deudores" },
   { to: "/obligaciones", label: "Obligaciones", icon: FileText, group: "Cartera", roles: ["ADMIN", "SUPERVISOR", "AGENT"] },
   { to: "/promesas", label: "Promesas de pago", icon: CalendarCheck, group: "Recuperación", roles: ["ADMIN", "SUPERVISOR", "AGENT"] },
-  { to: "/conversaciones", label: "Conversaciones", icon: MessageCircle, group: "Recuperación", roles: ["ADMIN", "SUPERVISOR", "AGENT", "CLIENT"] },
+  { to: "/conversaciones", label: "Conversaciones", icon: MessageCircle, group: "Recuperación", roles: ["ADMIN", "SUPERVISOR", "AGENT", "CLIENT"], tour: "nav-conversaciones" },
   { to: "/pagos", label: "Pagos y recaudos", icon: Wallet, group: "Recuperación", roles: ["ADMIN", "SUPERVISOR", "AGENT", "CLIENT"] },
   { to: "/campanas", label: "Campañas", icon: Megaphone, group: "Crecimiento", roles: ["ADMIN"] },
   { to: "/plantillas", label: "Plantillas IA", icon: Sparkles, group: "Crecimiento", roles: ["ADMIN", "SUPERVISOR"] },
-  { to: "/reportes", label: "Reportes", icon: BarChart3, group: "Análisis", roles: ["ADMIN", "SUPERVISOR", "CLIENT"] },
-  { to: "/cumplimiento", label: "Cumplimiento", icon: ShieldCheck, group: "Gobierno", roles: ["ADMIN", "SUPERVISOR", "AGENT"] },
+  { to: "/reportes", label: "Reportes", icon: BarChart3, group: "Análisis", roles: ["ADMIN", "SUPERVISOR", "CLIENT"], tour: "nav-reportes" },
+  { to: "/cumplimiento", label: "Cumplimiento", icon: ShieldCheck, group: "Gobierno", roles: ["ADMIN", "SUPERVISOR", "AGENT"], tour: "nav-cumplimiento" },
   { to: "/configuracion", label: "Configuración", icon: Settings, group: "Gobierno", roles: ["ADMIN"] },
 ];
 
@@ -153,7 +155,7 @@ function NavList({ session, waiting, alerts, onNavigate }: { session: Session; w
             {showGroup && n.group && (
               <p className="px-3 pt-4 pb-1.5 text-[9.5px] font-extrabold tracking-[0.18em] text-[#5d7f9f]">{n.group.toUpperCase()}</p>
             )}
-            <NavLink to={n.to} end={n.to === "/"} onClick={onNavigate} className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
+            <NavLink to={n.to} end={n.to === "/"} onClick={onNavigate} data-tour={n.tour} className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
               <n.icon size={17} />
               <span className="flex-1">{n.label}</span>
               {badge > 0 && (
@@ -171,6 +173,7 @@ function NavList({ session, waiting, alerts, onNavigate }: { session: Session; w
 
 export default function AppShell() {
   const { session, data, logout, resetDemo } = useApp();
+  const { start: startTour } = useTour();
   const nav = useNavigate();
   const loc = useLocation();
   const [drawer, setDrawer] = useState(false);
@@ -212,7 +215,7 @@ export default function AppShell() {
   return (
     <div className="min-h-screen bg-canvas">
       {/* Sidebar escritorio */}
-      <aside className="hidden lg:flex fixed inset-y-0 left-0 w-[248px] flex-col bg-deep z-40 shadow-[6px_0_30px_-18px_rgba(8,30,51,0.6)]">
+      <aside data-tour="sidebar" className="hidden lg:flex fixed inset-y-0 left-0 w-[248px] flex-col bg-deep z-40 shadow-[6px_0_30px_-18px_rgba(8,30,51,0.6)]">
         {sidebarInner}
       </aside>
 
@@ -251,6 +254,14 @@ export default function AppShell() {
               <span className="hidden sm:flex items-center gap-2 text-[11.5px] font-bold text-faint">
                 <span className="h-1.5 w-1.5 rounded-full bg-ethic pulse-dot" /> IA ética activa
               </span>
+              <button
+                onClick={() => startTour()}
+                className="p-2 rounded-lg text-faint hover:text-navy hover:bg-mist transition cursor-pointer"
+                title="Guía interactiva"
+                aria-label="Abrir guía interactiva"
+              >
+                <GraduationCap size={16} />
+              </button>
               <button
                 onClick={() => { if (confirm("¿Restablecer todos los datos demo?")) resetDemo(); }}
                 className="p-2 rounded-lg text-faint hover:text-navy hover:bg-mist transition cursor-pointer"

@@ -1,5 +1,6 @@
 import { HashRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
 import { AppProvider, useApp } from "./lib/store";
+import { TutorialProvider } from "./components/tutorial";
 import AppShell from "./components/layout";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
@@ -25,6 +26,7 @@ function PublicOnly({ children }: { children: React.ReactNode }) {
 export default function App() {
   return (
     <AppProvider>
+      <TutorialProvider>
       <HashRouter>
         <Routes>
           <Route
@@ -52,6 +54,7 @@ export default function App() {
           </Route>
         </Routes>
       </HashRouter>
+      </TutorialProvider>
     </AppProvider>
   );
 }

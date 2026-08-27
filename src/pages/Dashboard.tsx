@@ -100,7 +100,7 @@ export default function Dashboard() {
 
       {/* Franja de cumplimiento en vivo */}
       <Reveal>
-        <div className="card px-5 py-4 flex flex-wrap items-center gap-x-6 gap-y-2.5 bg-gradient-to-r from-white to-sky/60">
+        <div data-tour="compliance-strip" className="card px-5 py-4 flex flex-wrap items-center gap-x-6 gap-y-2.5 bg-gradient-to-r from-white to-sky/60">
           <span className="flex items-center gap-2.5">
             <span className={`h-8 w-8 rounded-[10px] flex items-center justify-center ${ws.open ? "bg-ethic-soft text-ethic" : "bg-warn-soft text-warn"}`}>
               <Clock3 size={16} />
@@ -135,7 +135,7 @@ export default function Dashboard() {
       </Reveal>
 
       {/* KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div data-tour="kpis" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Reveal delay={0}><StatCard label="Cartera asignada" value={m.portfolio} format={moneyK} spark={[40, 42, 41, 44, 46, 48, 48.6]} tone="bg-sky text-navy2" note="saldo pendiente total" /></Reveal>
         <Reveal delay={60}><StatCard label="Recuperado este mes" value={m.recovered} format={moneyK} spark={[2, 4, 6, 7, 9, 11, 12.8]} tone="bg-ethic-soft text-ethic" note="+18% vs. mes anterior" /></Reveal>
         <Reveal delay={120}><StatCard label="Tasa de recuperación" value={m.rate} format={(n) => pct(n)} spark={[12, 15, 14, 19, 22, 24, 26]} tone="bg-sky text-navy2" note="sobre cartera gestionada" /></Reveal>
@@ -214,7 +214,7 @@ export default function Dashboard() {
         </Reveal>
 
         <Reveal delay={140} className="md:col-span-2 lg:col-span-1">
-          <div className="card p-5 h-full flex flex-col">
+          <div data-tour="dash-activity" className="card p-5 h-full flex flex-col">
             <h2 className="font-display font-bold text-[16px] text-navy mb-4">Actividad reciente</h2>
             <div className="space-y-3 flex-1">
               {data.activity.slice(0, 6).map((ev) => (

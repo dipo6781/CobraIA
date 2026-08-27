@@ -1,5 +1,25 @@
 @import "tailwindcss";
 
+/* ─── Tutorial interactivo ─── */
+@keyframes tourRing {
+  0% { box-shadow: 0 0 0 0 rgba(34, 160, 107, 0.45); }
+  70% { box-shadow: 0 0 0 14px rgba(34, 160, 107, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(34, 160, 107, 0); }
+}
+.tour-ring { border: 2px solid #22a06b; animation: tourRing 1.7s ease-out infinite; }
+@keyframes tourCardIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+.tour-card { animation: tourCardIn 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+@keyframes shadeIn { from { opacity: 0; } to { opacity: 1; } }
+.tour-shade { background: rgba(8, 26, 44, 0.56); backdrop-filter: blur(1.5px); animation: shadeIn 0.25s ease; }
+@keyframes tourNudge {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(3px); }
+}
+.tour-nudge { animation: tourNudge 1s ease-in-out infinite; }
+
 @theme {
   --color-canvas: #f6f9fc;
   --color-mist: #eef3f9;

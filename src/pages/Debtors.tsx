@@ -86,7 +86,7 @@ export default function Debtors() {
         subtitle="Cada persona con una obligación pendiente. Gestión humana, trazable y sin acoso."
         actions={
           <>
-            <button className="btn-outline" onClick={() => setImportOpen(true)}><Upload size={15} /> Importar CSV</button>
+            <button data-tour="btn-import" className="btn-outline" onClick={() => setImportOpen(true)}><Upload size={15} /> Importar CSV</button>
             <button className="btn-primary" onClick={() => { setIsNew(true); setEditing(emptyDebtor(session?.orgId ?? data.orgs[0]?.id ?? "")); setErr(null); }}>
               <Plus size={15} /> Agregar deudor
             </button>
@@ -136,7 +136,7 @@ export default function Debtors() {
               />
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div data-tour="debtors-table" className="overflow-x-auto">
               <table className="w-full min-w-[920px]">
                 <thead>
                   <tr>
@@ -396,6 +396,7 @@ function ImportModal({ open, onClose, onImported }: { open: boolean; onClose: ()
       open={open}
       onClose={() => { setStep(1); setText(""); onClose(); }}
       title="Importar cartera desde CSV"
+      tour="import-modal"
       subtitle="Paso 1: subir · Paso 2: previsualizar y validar"
       width="max-w-2xl"
       footer={

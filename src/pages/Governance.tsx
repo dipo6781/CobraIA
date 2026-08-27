@@ -2,7 +2,9 @@ import { useMemo, useState } from "react";
 import {
   Download, ShieldCheck, ShieldAlert, Scale, Ban, PhoneOff, Clock3, History,
   Landmark, Bell, Smartphone, Plug, Unplug, Trash2, Gavel, HeartPulse, EyeOff, UserX,
+  GraduationCap, Play,
 } from "lucide-react";
+import { useTour } from "../components/tutorial";
 import { useApp, DEMO_USERS } from "../lib/store";
 import { money, moneyK, pct, fmtDate, fmtTime, windowState, canContactDebtor, downloadFile, moraBucket, ROLE_LABEL, uid } from "../lib/core";
 import { DAILY_MESSAGES } from "../lib/data";
@@ -62,7 +64,7 @@ export function ReportsPage() {
         }
       />
 
-      <div className="grid sm:grid-cols-3 gap-4">
+      <div data-tour="reports-grid" className="grid sm:grid-cols-3 gap-4">
         {[
           { v: 42, label: "Tasa de respuesta", color: "#2F80B7", sub: "responden al primer mensaje" },
           { v: 61, label: "Contacto efectivo", color: "#123B63", sub: "conversaciones con diálogo real" },
@@ -198,7 +200,7 @@ export function CompliancePage() {
 
         {/* Simulador */}
         <Reveal delay={140}>
-          <div className="card p-5 h-full">
+          <div data-tour="simulator" className="card p-5 h-full">
             <p className="label flex items-center gap-1.5"><Scale size={12} /> Simulador de contacto</p>
             <p className="text-[12px] font-semibold text-body mt-1 mb-3">Verifica si el sistema permitiría contactar a una persona ahora mismo.</p>
             <Select value={simDebtor} onChange={(e) => { setSimDebtor(e.target.value); setSimResult(null); }}>
@@ -281,6 +283,7 @@ export function CompliancePage() {
 // ═══════════ CONFIGURACIÓN ═══════════
 export function SettingsPage() {
   const { booting, data, session, updateSettings, resetDemo, logout, toast } = useApp();
+  const { start: startTour } = useTour();
   const s = data.settings;
 
   if (booting) return <div className="space-y-4"><PageHead title="Configuración" /><div className="grid lg:grid-cols-2 gap-4"><div className="skel h-52" /><div className="skel h-52" /></div></div>;
@@ -288,6 +291,17 @@ export function SettingsPage() {
   return (
     <div className="space-y-4">
       <PageHead title="Configuración" subtitle="Conexiones, equipo y preferencias de tu espacio COBRAIA." />
+
+      <Reveal>
+        <div className="card p-4 flex flex-wrap items-center gap-3.5 !border-dashed">
+          <span className="h-10 w-10 rounded-[12px] bg-sky text-navy2 flex items-center justify-center"><GraduationCap size={18} /></span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[13.5px] font-extrabold text-navy">Guía interactiva de COBRAIA</p>
+            <p className="text-[11.5px] font-semibold text-faint">Recorrido de 2 minutos: dashboard, semáforo ético, importación CSV, inbox con IA y simulador de cumplimiento.</p>
+          </div>
+          <button className="btn-primary btn-sm" onClick={() => startTour()}><Play size={13} /> Repetir tutorial</button>
+        </div>
+      </Reveal>
 
       <div className="grid lg:grid-cols-2 gap-4">
         <Reveal>
