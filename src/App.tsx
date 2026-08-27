@@ -12,6 +12,7 @@ import Clients from "./pages/Clients";
 import Debtors from "./pages/Debtors";
 import { ObligationsPage, PromisesPage, PaymentsPage } from "./pages/Collections";
 import Conversations from "./pages/Conversations";
+import ScenarioPago from "./pages/ScenarioPago";
 import { CampaignsPage, TemplatesPage } from "./pages/Growth";
 import { ReportsPage, CompliancePage, SettingsPage } from "./pages/Governance";
 import Operations from "./pages/Operations";
@@ -95,9 +96,9 @@ export default function App() {
                 <Route path="/deudores" element={<Debtors />} />
                 <Route path="/obligaciones" element={<ObligationsPage />} />
                 <Route path="/promesas" element={<PromisesPage />} />
-                <Route path="/conversaciones" element={<Conversations />} />
-                <Route path="/pagos" element={<PaymentsPage />} />
-                <Route path="/operaciones" element={<Operations />} />
+            <Route path="/conversaciones" element={<Conversations />} />
+            <Route path="/escenario" element={<ScenarioPago />} />
+            <Route path="/pagos" element={<PaymentsPage />} />                <Route path="/operaciones" element={<Operations />} />
                 <Route path="/informes" element={<ReportCenter />} />
                 <Route path="/campanas" element={<CampaignsPage />} />
                 <Route path="/plantillas" element={<TemplatesPage />} />

@@ -187,11 +187,18 @@ export function seedState(): AppState {
         riskLevel: "HIGH", channelPreference: "WHATSAPP", lastContactAt: t(-30 * H),
         notes: "Mora larga. Se logró un abono importante; falta el saldo final.", createdAt: t(-149 * D),
       },
+      {
+        id: "d17", organizationId: "o2", fullName: "Ricardo Salazar", documentNumber: "80.412.663",
+        phone: "315 448 2210", email: "ricardosalazar@gmail.com", status: "TALKING", consent: true, optOut: false,
+        riskLevel: "LOW", channelPreference: "WHATSAPP", lastContactAt: t(-26 * H),
+        notes: "Escribió por iniciativa propia al WhatsApp Business de la clínica para pagar. Conversación entrante vía número de la empresa.", createdAt: t(-58 * D),
+      },
     ],
 
     obligations: [
       { id: "ob1", organizationId: "o1", debtorId: "d1", reference: "PEN-2024-118", concept: "Pensión escolar 2024", originalAmount: 880000, balance: 880000, dueDate: t(-94 * D), daysOverdue: 94, status: "IN_AGREEMENT" },
       { id: "ob2", organizationId: "o1", debtorId: "d1", reference: "TRA-2024-045", concept: "Transporte escolar", originalAmount: 400000, balance: 400000, dueDate: t(-94 * D), daysOverdue: 94, status: "IN_AGREEMENT" },
+      { id: "ob18", organizationId: "o2", debtorId: "d17", reference: "ORT-2201", concept: "Ortodoncia · tratamiento completo", originalAmount: 1450000, balance: 1450000, dueDate: t(-58 * D), daysOverdue: 58, status: "OVERDUE" },
       { id: "ob3", organizationId: "o3", debtorId: "d2", reference: "PED-4521", concept: "Pedido mayorista #4521", originalAmount: 760000, balance: 510000, dueDate: t(-127 * D), daysOverdue: 127, status: "IN_AGREEMENT" },
       { id: "ob4", organizationId: "o2", debtorId: "d3", reference: "ORT-0912", concept: "Ortodoncia integral", originalAmount: 2450000, balance: 1700000, dueDate: t(-63 * D), daysOverdue: 63, status: "IN_AGREEMENT" },
       { id: "ob5", organizationId: "o1", debtorId: "d4", reference: "PEN-2023-201", concept: "Pensión escolar 2023", originalAmount: 980000, balance: 680000, dueDate: t(-211 * D), daysOverdue: 211, status: "DISPUTED" },
@@ -226,6 +233,7 @@ export function seedState(): AppState {
       { id: "c4", organizationId: "o2", debtorId: "d6", channel: "WHATSAPP", status: "CLOSED", aiEnabled: false, unread: 0, createdAt: t(-30 * D) },
       { id: "c5", organizationId: "o4", debtorId: "d5", channel: "WHATSAPP", status: "ACTIVE", aiEnabled: true, unread: 1, createdAt: t(-4 * D) },
       { id: "c6", organizationId: "o3", debtorId: "d10", channel: "WHATSAPP", status: "WAITING_HUMAN", aiEnabled: false, humanAssigned: "Diana Cárdenas", unread: 3, createdAt: t(-8 * D) },
+      { id: "c8", organizationId: "o2", debtorId: "d17", channel: "WHATSAPP", origin: "EMPRESA", status: "WAITING_HUMAN", aiEnabled: true, humanAssigned: "Diana Cárdenas", unread: 1, createdAt: t(-0.3 * H) },
     ],
 
     messages: [
@@ -257,6 +265,8 @@ export function seedState(): AppState {
       { id: "m20", conversationId: "c6", direction: "INBOUND", sender: "DEBTOR", content: "Con todo respeto, prefiero hablar con una persona. Esto es delicado para mí.", createdAt: t(-4.5 * H) },
       { id: "m21", conversationId: "c6", direction: "INBOUND", sender: "DEBTOR", content: "Quedo atento, gracias.", createdAt: t(-4.4 * H) },
       { id: "m22", conversationId: "c6", direction: "OUTBOUND", sender: "SYSTEM", content: "Se pausó la IA por solicitud de atención humana. Conversación asignada a Diana Cárdenas.", createdAt: t(-4.3 * H) },
+      // c8 · Ricardo · entrante vía WhatsApp Business de la clínica (quiere pagar)
+      { id: "m80", conversationId: "c8", direction: "INBOUND", sender: "DEBTOR", content: "Hola, quiero ponerme al día con el tratamiento de ortodoncia. ¿A qué cuenta puedo consignar?", createdAt: t(-0.3 * H) },
     ],
 
     payments: [

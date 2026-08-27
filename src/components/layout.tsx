@@ -3,7 +3,7 @@ import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, Building2, Users, FileText, CalendarCheck, MessageCircle, Wallet,
   Megaphone, Sparkles, BarChart3, ShieldCheck, Settings, LogOut, Menu, X,
-  Search, RotateCcw, ChevronRight, GraduationCap, Radar, FileBarChart2, Wrench,
+  Search, RotateCcw, ChevronRight, GraduationCap, Radar, FileBarChart2, Wrench, DollarSign,
 } from "lucide-react";
 import { useApp } from "../lib/store";
 import { useTour } from "./tutorial";
@@ -30,6 +30,7 @@ const NAV: NavItem[] = [
   { to: "/obligaciones", label: "Obligaciones", icon: FileText, group: "Cartera", roles: ["ADMIN", "SUPERVISOR", "AGENT"] },
   { to: "/promesas", label: "Promesas de pago", icon: CalendarCheck, group: "Recuperación", roles: ["ADMIN", "SUPERVISOR", "AGENT"] },
   { to: "/conversaciones", label: "Conversaciones", icon: MessageCircle, group: "Recuperación", roles: ["ADMIN", "SUPERVISOR", "AGENT", "CLIENT"], tour: "nav-conversaciones" },
+  { to: "/escenario", label: "Escenario de pago", icon: DollarSign, group: "Recuperación", roles: ALL },
   { to: "/pagos", label: "Pagos y recaudos", icon: Wallet, group: "Recuperación", roles: ["ADMIN", "SUPERVISOR", "AGENT", "CLIENT"] },
   { to: "/operaciones", label: "Operaciones", icon: Radar, group: "Recuperación", roles: ["ADMIN", "SUPERVISOR", "AGENT"] },
   { to: "/campanas", label: "Campañas", icon: Megaphone, group: "Crecimiento", roles: ["ADMIN"] },

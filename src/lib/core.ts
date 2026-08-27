@@ -101,6 +101,8 @@ export interface Conversation {
   organizationId: string;
   debtorId: string;
   channel: "WHATSAPP";
+  /** COBRAIA = bot en número propio · EMPRESA = entrante vía WhatsApp Business de la empresa */
+  origin?: "COBRAIA" | "EMPRESA";
   status: ConversationStatus;
   aiEnabled: boolean;
   humanAssigned?: string;

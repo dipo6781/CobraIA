@@ -229,6 +229,7 @@ export default function Conversations() {
                     {last?.content ?? "Sin mensajes"}
                   </p>
                   <div className="flex items-center gap-1.5 mt-1.5">
+                    {c.origin === "EMPRESA" && <Badge tone="navy" dot={false}>Nº empresa</Badge>}
                     {c.aiEnabled ? <Badge tone="green" dot pulse>IA activa</Badge> : c.status === "WAITING_HUMAN" ? <Badge tone="amber" dot>Espera agente</Badge> : c.status === "ESCALATED" ? <Badge tone="red" dot>Escalada</Badge> : d?.optOut ? <Badge tone="gray" dot={false}>Opt-out</Badge> : <Badge tone="gray" dot={false}>Cerrada</Badge>}
                     {c.unread > 0 && <span className="ml-auto h-5 min-w-5 px-1.5 rounded-full bg-navy2 text-white text-[10.5px] font-extrabold flex items-center justify-center">{c.unread}</span>}
                   </div>
@@ -257,6 +258,7 @@ export default function Conversations() {
                 <p className="text-[13.5px] font-extrabold text-navy truncate">{debtor.fullName}</p>
                 <p className="text-[11px] font-bold text-faint truncate">
                   {org?.name} · saldo {money(balance)} · {debtor.phone}
+                  {sel.origin === "EMPRESA" && <span className="ml-1.5 inline-flex items-center gap-1 rounded-full bg-sky border border-navy2/30 px-2 py-0.5 text-[9.5px] font-extrabold text-navy2">vía WhatsApp de la empresa</span>}
                 </p>
               </div>
               <span className={`hidden sm:flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold ${ws.open ? "bg-ethic-soft text-[#177a50]" : "bg-warn-soft text-[#9a6c10]"}`}>
