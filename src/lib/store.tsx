@@ -3,8 +3,12 @@ import type { ReactNode } from "react";
 import type {
   AppState, Role, Organization, Debtor, Obligation, PaymentPromise,
   Payment, Message, Template, Campaign, Settings, Reconciliation, PromiseStatus,
+  Integration,
 } from "./core";
-import { uid, canContactDebtor } from "./core";
+import {
+  uid, canContactDebtor, applyAutomation, runScheduledAutomations,
+  getLock, recordLoginFail, clearLock,
+} from "./core";
 import { seedState } from "./data";
 
 export interface Session {
@@ -38,6 +42,9 @@ interface StoreValue {
   data: AppState;
   toasts: Toast[];
   login: (email: string, password: string) => string | null;
+  pendingTwoFA: boolean;
+  demoCode: string | null;
+  verifyCode: (code: string) => string | null;
   register: (name: string, email: string) => void;
   logout: () => void;
   toast: (msg: string, kind?: Toast["kind"]) => void;
@@ -64,6 +71,13 @@ interface StoreValue {
   runCampaign: (id: string) => { contacted: number; blocked: number; promised: number };
   updateSettings: (p: Partial<Settings> | { windows?: Settings["windows"] }) => void;
   resetDemo: () => void;
+  toggleAutomation: (id: string) => void;
+  simulateAutomation: (id: string) => void;
+  runScheduledNow: () => number;
+  saveIntegration: (i: Integration) => void;
+  testIntegration: (id: string) => void;
+  toggleChecklist: (id: string) => void;
+  restoreState: (next: AppState) => void;
 }
 
 const Ctx = createContext<StoreValue | null>(null);
@@ -78,8 +92,19 @@ function loadState(): AppState {
   try {
     const raw = localStorage.getItem(LS_STATE);
     if (raw) {
-      const parsed = JSON.parse(raw) as AppState;
-      if (parsed && Array.isArray(parsed.debtors) && parsed.settings) return parsed;
+      const parsed = JSON.parse(raw) as Partial<AppState>;
+      if (parsed && Array.isArray(parsed.debtors) && parsed.settings) {
+        const base = seedState();
+        return {
+          ...base,
+          ...parsed,
+          settings: {
+            ...base.settings,
+            ...parsed.settings,
+            security: { ...base.settings.security, ...(parsed.settings.security ?? {}) },
+          },
+        } as AppState;
+      }
     }
   } catch {
     /* ignore */
@@ -113,8 +138,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(iv);
   }, []);
 
+  const [pendingSession, setPendingSession] = useState<Session | null>(null);
+  const [demoCode, setDemoCode] = useState<string | null>(null);
+
   useEffect(() => {
-    const t = setTimeout(() => localStorage.setItem(LS_STATE, JSON.stringify(state)), 250);
+    const t = setTimeout(() => {
+      localStorage.setItem(LS_STATE, JSON.stringify(state));
+      const today = new Date().toDateString();
+      if (localStorage.getItem("cobraia:autosave:date") !== today) {
+        localStorage.setItem("cobraia:autosave:state", JSON.stringify(state));
+        localStorage.setItem("cobraia:autosave:date", today);
+      }
+    }, 250);
     return () => clearTimeout(t);
   }, [state]);
 
@@ -171,12 +206,39 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [state, session]);
 
   const login: StoreValue["login"] = (email, password) => {
+    const max = state.settings.security?.maxLoginAttempts ?? 5;
+    const lock = getLock();
+    if (lock.until > Date.now()) {
+      const secs = Math.ceil((lock.until - Date.now()) / 1000);
+      return `Demasiados intentos fallidos. Cuenta bloqueada por ${secs} s.`;
+    }
     const u = DEMO_USERS.find((d) => d.email.toLowerCase() === email.trim().toLowerCase());
-    if (!u) return "No existe una cuenta con ese correo en la demo.";
-    if (password !== u.password) return "Contraseña incorrecta. Pista: cobra123";
+    if (!u || password !== u.password) {
+      const res = recordLoginFail(max);
+      if (res.locked) return "Demasiados intentos fallidos. Cuenta bloqueada por 60 s.";
+      const left = max - res.fails;
+      return `Credenciales incorrectas. ${left} intento${left === 1 ? "" : "s"} restante${left === 1 ? "" : "s"} antes del bloqueo.`;
+    }
+    clearLock();
     const { password: _pw, ...sess } = u;
+    if (state.settings.security?.twoFA) {
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      setPendingSession(sess);
+      setDemoCode(code);
+      return "2FA";
+    }
     setSession(sess);
     toast(`Bienvenida de nuevo, ${sess.name.split(" ")[0]}`);
+    return null;
+  };
+
+  const verifyCode: StoreValue["verifyCode"] = (code) => {
+    if (!pendingSession) return "No hay una verificación en curso.";
+    if (code.trim() !== demoCode) return "Código incorrecto. Revisa el código de la demo e inténtalo de nuevo.";
+    setSession(pendingSession);
+    setPendingSession(null);
+    setDemoCode(null);
+    toast(`Verificación completa. Bienvenida, ${pendingSession.name.split(" ")[0]}`);
     return null;
   };
 
@@ -262,10 +324,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
       ),
     setPromiseStatus: (id, status, extra) =>
       mutate(
-        (s) => ({
-          ...s,
-          promises: s.promises.map((p) => (p.id === id ? { ...p, status, ...extra } : p)),
-        }),
+        (s) => {
+          let next: AppState = { ...s, promises: s.promises.map((p) => (p.id === id ? { ...p, status, ...extra } : p)) };
+          if (status === "BROKEN") {
+            const pr = s.promises.find((x) => x.id === id);
+            const d = pr ? s.debtors.find((x) => x.id === pr.debtorId) : undefined;
+            next = applyAutomation(next, {
+              trigger: "PROMISE_BROKEN",
+              detail: `Promesa ${id}${d ? ` de ${d.fullName}` : ""} incumplida → supervisor notificado`,
+            });
+          }
+          return next;
+        },
         { action: "PROMESA", entity: `Promesa ${id}`, detail: `Estado → ${status}` }
       ),
 
@@ -302,12 +372,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     takeOver: (convId) =>
       mutate(
-        (s) => ({
-          ...s,
-          conversations: s.conversations.map((c) =>
-            c.id === convId ? { ...c, aiEnabled: false, status: "WAITING_HUMAN" as const, humanAssigned: actor } : c
-          ),
-        }),
+        (s) => {
+          const d = s.debtors.find((x) => x.id === s.conversations.find((c) => c.id === convId)?.debtorId);
+          const next: AppState = {
+            ...s,
+            conversations: s.conversations.map((c) =>
+              c.id === convId ? { ...c, aiEnabled: false, status: "WAITING_HUMAN" as const, humanAssigned: actor } : c
+            ),
+          };
+          return applyAutomation(next, {
+            trigger: "ESCALATION",
+            detail: `Conversación ${convId}${d ? ` (${d.fullName})` : ""} tomada por ${actor} → cola humana con SLA`,
+          });
+        },
         { action: "ASIGNACION", entity: `Conversación ${convId}`, detail: `Tomada por ${actor}` }
       ),
     returnToAI: (convId) =>
@@ -328,17 +405,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     registerOptOut: (debtorId, convId) =>
       mutate(
-        (s) => ({
-          ...s,
-          debtors: s.debtors.map((d) => (d.id === debtorId ? { ...d, optOut: true, status: "OPT_OUT" as const } : d)),
-          conversations: convId
-            ? s.conversations.map((c) => (c.id === convId ? { ...c, status: "CLOSED" as const, aiEnabled: false } : c))
-            : s.conversations,
-          activity: [
-            { id: uid(), at: new Date().toISOString(), kind: "optout" as const, text: "Se registró una solicitud de no contacto y se bloquearon los mensajes" },
-            ...s.activity,
-          ],
-        }),
+        (s) => {
+          const d = s.debtors.find((x) => x.id === debtorId);
+          const next: AppState = {
+            ...s,
+            debtors: s.debtors.map((x) => (x.id === debtorId ? { ...x, optOut: true, status: "OPT_OUT" as const } : x)),
+            conversations: convId
+              ? s.conversations.map((c) => (c.id === convId ? { ...c, status: "CLOSED" as const, aiEnabled: false } : c))
+              : s.conversations,
+            activity: [
+              { id: uid(), at: new Date().toISOString(), kind: "optout" as const, text: "Se registró una solicitud de no contacto y se bloquearon los mensajes" },
+              ...s.activity,
+            ],
+          };
+          return applyAutomation(next, {
+            trigger: "OPT_OUT",
+            detail: `${d?.fullName ?? debtorId} solicitó no contacto → gestión bloqueada y auditada`,
+          });
+        },
         { action: "OPT_OUT", entity: `Deudor ${debtorId}`, detail: "Solicitud de no contacto registrada · bloqueado" }
       ),
 
@@ -415,6 +499,87 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setState(seedState());
       toast("Datos demo restablecidos", "info");
     },
+
+    toggleAutomation: (id) =>
+      mutate(
+        (s) => ({
+          ...s,
+          automations: s.automations.map((a) => (a.id === id ? { ...a, enabled: !a.enabled } : a)),
+        }),
+        {
+          action: "AUTOMATIZACION",
+          entity: `Regla ${id}`,
+          detail: `${state.automations.find((a) => a.id === id)?.name ?? id} ${state.automations.find((a) => a.id === id)?.enabled ? "pausada" : "activada"}`,
+        }
+      ),
+
+    simulateAutomation: (id) => {
+      const rule = state.automations.find((a) => a.id === id);
+      if (!rule) return;
+      mutate(
+        (s) => ({
+          ...s,
+          automations: s.automations.map((a) => (a.id === id ? { ...a, runs: a.runs + 1, lastRunAt: new Date().toISOString() } : a)),
+          runs: [
+            { id: uid(), ruleId: id, ruleName: rule.name, at: new Date().toISOString(), detail: "Ejecución simulada desde el panel (entorno demo)", result: "SIMULADO" as const },
+            ...s.runs,
+          ].slice(0, 80),
+        }),
+        { action: "AUTOMATIZACION", entity: rule.name, detail: "Simulación de ejecución" }
+      );
+      toast(`Simulación ejecutada: ${rule.name}`, "info");
+    },
+
+    runScheduledNow: () => {
+      let hits = 0;
+      setState((s) => {
+        const res = runScheduledAutomations(s);
+        hits = res.hits;
+        return res.state;
+      });
+      if (hits) mutate((s) => s, { action: "AUTOMATIZACION", entity: "Programador", detail: "Barrido manual de reglas programadas" });
+      return hits;
+    },
+
+    saveIntegration: (i) =>
+      mutate(
+        (s) => ({ ...s, integrations: s.integrations.map((x) => (x.id === i.id ? i : x)) }),
+        { action: "CONFIGURACION", entity: `Integración ${i.name}`, detail: "Parámetros actualizados" }
+      ),
+
+    testIntegration: (id) => {
+      const integ = state.integrations.find((x) => x.id === id);
+      if (!integ) return;
+      setTimeout(() => {
+        mutate(
+          (s) => ({
+            ...s,
+            integrations: s.integrations.map((x) =>
+              x.id === id
+                ? { ...x, status: "CONECTADO" as const, lastTestAt: new Date().toISOString(), latencyMs: 30 + Math.floor(Math.random() * 420) }
+                : x
+            ),
+          }),
+          { action: "INTEGRACION", entity: integ.name, detail: "Prueba de conexión exitosa (simulada)" }
+        );
+        toast(`${integ.name}: conexión verificada`, "success");
+      }, 900);
+    },
+
+    toggleChecklist: (id) =>
+      mutate((s) => ({
+        ...s,
+        checklist: s.checklist.map((c) => (c.id === id ? { ...c, done: !c.done } : c)),
+      })),
+
+    restoreState: (next) => {
+      setState(next);
+      toast("Respaldo restaurado correctamente");
+    },
+
+    pendingTwoFA: pendingSession !== null,
+    demoCode,
+    verifyCode,
   };
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

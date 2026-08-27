@@ -182,6 +182,7 @@ export interface Settings {
   notifyPromises: boolean;
   notifyEscalations: boolean;
   dailySummary: boolean;
+  security: { twoFA: boolean; idleMinutes: number; maxLoginAttempts: number };
 }
 
 export interface AppState {
@@ -196,6 +197,10 @@ export interface AppState {
   campaigns: Campaign[];
   audit: AuditLog[];
   activity: ActivityEvent[];
+  automations: AutomationRule[];
+  runs: AutomationRun[];
+  integrations: Integration[];
+  checklist: ChecklistItem[];
   settings: Settings;
 }
 
@@ -495,4 +500,342 @@ export function parsePortfolioCsv(text: string, existingDocs: string[]): CsvResu
     res.valid.push(r);
   });
   return res;
+}
+
+// ─── Automatizaciones ───
+
+export type AutomationTrigger =
+  | "PROMISE_BROKEN"
+  | "PROMISE_DUE_48H"
+  | "OPT_OUT"
+  | "ESCALATION"
+  | "PAYMENT_PENDING_72H"
+  | "NEW_DEBTOR_90D";
+
+export type AutomationAction = "NOTIFICAR" | "RECORDATORIO" | "ESCALAR" | "AUDITORIA" | "BLOQUEO";
+
+export interface AutomationRule {
+  id: string;
+  name: string;
+  trigger: AutomationTrigger;
+  description: string;
+  action: AutomationAction;
+  enabled: boolean;
+  runs: number;
+  lastRunAt?: string;
+}
+
+export interface AutomationRun {
+  id: string;
+  ruleId: string;
+  ruleName: string;
+  at: string;
+  detail: string;
+  result: "OK" | "BLOQUEADO" | "SIMULADO";
+}
+
+export interface AutoEvent {
+  trigger: AutomationTrigger;
+  detail: string;
+  blocked?: boolean;
+}
+
+export const TRIGGER_LABEL: Record<AutomationTrigger, string> = {
+  PROMISE_BROKEN: "Promesa incumplida",
+  PROMISE_DUE_48H: "Promesa vence en 48 h",
+  OPT_OUT: "Solicitud de no contacto",
+  ESCALATION: "Escalamiento a humano",
+  PAYMENT_PENDING_72H: "Pago sin validar 72 h",
+  NEW_DEBTOR_90D: "Cartera nueva 90+ días",
+};
+
+export function applyAutomation(s: AppState, ev: AutoEvent): AppState {
+  const rules = s.automations.filter((r) => r.enabled && r.trigger === ev.trigger);
+  if (!rules.length) return s;
+  const at = new Date().toISOString();
+  return {
+    ...s,
+    automations: s.automations.map((r) =>
+      rules.some((x) => x.id === r.id) ? { ...r, runs: r.runs + 1, lastRunAt: at } : r
+    ),
+    runs: [
+      ...rules.map((r) => ({
+        id: uid(),
+        ruleId: r.id,
+        ruleName: r.name,
+        at,
+        detail: ev.detail,
+        result: (ev.blocked ? "BLOQUEADO" : "OK") as AutomationRun["result"],
+      })),
+      ...s.runs,
+    ].slice(0, 80),
+    activity: [
+      { id: uid(), at, kind: "ai" as const, text: `Automatización · ${rules.map((r) => r.name).join(" + ")}: ${ev.detail}` },
+      ...s.activity,
+    ],
+    audit: [
+      ...rules.map((r) => ({
+        id: uid(),
+        at,
+        user: "Automatización",
+        action: "AUTOMATIZACION",
+        entity: r.name,
+        detail: ev.detail,
+      })),
+      ...s.audit,
+    ],
+  };
+}
+
+export function runScheduledAutomations(s: AppState): { state: AppState; hits: number } {
+  let next = s;
+  let hits = 0;
+  const pending48 = s.promises.filter((p) => {
+    const d = daysUntil(p.promisedDate);
+    return p.status === "PENDING" && d >= 0 && d <= 2;
+  });
+  if (pending48.length) {
+    hits++;
+    next = applyAutomation(next, {
+      trigger: "PROMISE_DUE_48H",
+      detail: `${pending48.length} promesa(s) vencen en 48 h · recordatorios éticos en cola`,
+    });
+  }
+  const stale = s.payments.filter(
+    (p) => (p.reconciliation === "PENDING" || p.reconciliation === "REPORTED") && Date.now() - new Date(p.paymentDate).getTime() > 72 * H
+  );
+  if (stale.length) {
+    hits++;
+    next = applyAutomation(next, {
+      trigger: "PAYMENT_PENDING_72H",
+      detail: `${stale.length} pago(s) llevan más de 72 h sin validar · cliente notificado`,
+    });
+  }
+  return { state: next, hits };
+}
+
+// ─── Integraciones ───
+
+export interface IntegrationField {
+  key: string;
+  label: string;
+  value: string;
+  secret?: boolean;
+}
+
+export interface Integration {
+  id: string;
+  name: string;
+  vendor: string;
+  purpose: string;
+  status: "CONECTADO" | "PENDIENTE" | "ERROR";
+  fields: IntegrationField[];
+  lastTestAt?: string;
+  latencyMs?: number;
+}
+
+export const maskKey = (k: string) => (k.length <= 6 ? "••••••" : `••••••${k.slice(-4)}`);
+
+// ─── Checklist de roadmap ───
+
+export interface ChecklistItem {
+  id: string;
+  phase: 1 | 2 | 3;
+  area: "Técnica" | "Operativa" | "Funcional" | "Seguridad";
+  title: string;
+  detail: string;
+  done: boolean;
+}
+
+// ─── Centro de errores ───
+
+export interface ErrorEntry {
+  id: string;
+  at: string;
+  message: string;
+  source: string;
+  path: string;
+}
+
+const LS_ERRORS = "cobraia:errors:v1";
+
+export function loadErrors(): ErrorEntry[] {
+  try {
+    return JSON.parse(localStorage.getItem(LS_ERRORS) ?? "[]") as ErrorEntry[];
+  } catch {
+    return [];
+  }
+}
+
+export function pushError(message: string, source: string, path: string) {
+  try {
+    const list = [{ id: uid(), at: new Date().toISOString(), message, source, path }, ...loadErrors()].slice(0, 40);
+    localStorage.setItem(LS_ERRORS, JSON.stringify(list));
+  } catch {
+    /* ignore */
+  }
+}
+
+export const clearErrors = () => localStorage.removeItem(LS_ERRORS);
+
+// ─── Bloqueo de sesión por intentos ───
+
+const LS_LOCK = "cobraia:lock:v1";
+
+export function getLock(): { fails: number; until: number } {
+  try {
+    return JSON.parse(localStorage.getItem(LS_LOCK) ?? '{"fails":0,"until":0}') as { fails: number; until: number };
+  } catch {
+    return { fails: 0, until: 0 };
+  }
+}
+
+export function recordLoginFail(max: number): { locked: boolean; fails: number; until: number } {
+  const cur = getLock();
+  const fails = cur.until > Date.now() ? cur.fails : cur.fails + 1;
+  const locked = fails >= max;
+  const until = locked ? Date.now() + 60_000 : 0;
+  localStorage.setItem(LS_LOCK, JSON.stringify({ fails: locked ? 0 : fails, until }));
+  return { locked, fails, until };
+}
+
+export const clearLock = () => localStorage.removeItem(LS_LOCK);
+
+// ─── Diagnóstico de integridad ───
+
+export interface IntegrityCheck {
+  name: string;
+  status: "OK" | "WARN" | "FAIL";
+  detail: string;
+}
+
+export function integrityReport(s: AppState): { checks: IntegrityCheck[]; score: number } {
+  const checks: IntegrityCheck[] = [];
+  const debtorIds = new Set(s.debtors.map((d) => d.id));
+  const orgIds = new Set(s.orgs.map((o) => o.id));
+  const obIds = new Set(s.obligations.map((o) => o.id));
+  const convIds = new Set(s.conversations.map((c) => c.id));
+
+  const orphanOb = s.obligations.filter((o) => !debtorIds.has(o.debtorId) || !orgIds.has(o.organizationId)).length;
+  checks.push({
+    name: "Obligaciones huérfanas",
+    status: orphanOb ? "FAIL" : "OK",
+    detail: orphanOb ? `${orphanOb} obligación(es) sin deudor o cliente válido` : "Todas referencian deudor y cliente existentes",
+  });
+
+  const orphanPr = s.promises.filter((p) => !debtorIds.has(p.debtorId) || !obIds.has(p.obligationId)).length;
+  checks.push({
+    name: "Promesas huérfanas",
+    status: orphanPr ? "FAIL" : "OK",
+    detail: orphanPr ? `${orphanPr} promesa(s) sin deudor u obligación válida` : "Integridad referencial correcta",
+  });
+
+  const orphanMsg = s.messages.filter((m) => !convIds.has(m.conversationId)).length;
+  const orphanConv = s.conversations.filter((c) => !debtorIds.has(c.debtorId)).length;
+  const orphanTotal = orphanMsg + orphanConv;
+  checks.push({
+    name: "Conversaciones y mensajes",
+    status: orphanTotal ? "FAIL" : "OK",
+    detail: orphanTotal ? `${orphanTotal} registro(s) de mensajería huérfanos` : "Hilos de mensajería íntegros",
+  });
+
+  const neg = s.obligations.filter((o) => o.balance < 0).length;
+  checks.push({
+    name: "Saldos negativos",
+    status: neg ? "FAIL" : "OK",
+    detail: neg ? `${neg} obligación(es) con saldo negativo` : "Sin saldos inconsistentes",
+  });
+
+  const docs = s.debtors.map((d) => d.documentNumber.replace(/\./g, "")).filter(Boolean);
+  const dupDocs = docs.length - new Set(docs).size;
+  checks.push({
+    name: "Documentos duplicados",
+    status: dupDocs ? "WARN" : "OK",
+    detail: dupDocs ? `${dupDocs} documento(s) repetidos en la cartera` : "Sin duplicados por documento",
+  });
+
+  const optOutActive = s.conversations.filter((c) => {
+    const d = s.debtors.find((x) => x.id === c.debtorId);
+    return d?.optOut && c.status !== "CLOSED";
+  }).length;
+  checks.push({
+    name: "Opt-out con conversaciones abiertas",
+    status: optOutActive ? "WARN" : "OK",
+    detail: optOutActive ? `${optOutActive} conversación(es) siguen abiertas pese al opt-out` : "Bloqueos de no contacto aplicados",
+  });
+
+  const overduePromises = s.promises.filter((p) => p.status === "PENDING" && daysUntil(p.promisedDate) < 0).length;
+  checks.push({
+    name: "Promesas vencidas sin revisar",
+    status: overduePromises ? "WARN" : "OK",
+    detail: overduePromises ? `${overduePromises} promesa(s) PEP vencida(s) pendiente(s) de gestión` : "Promesas al día",
+  });
+
+  const w = s.settings.windows;
+  const badWindow = w.weekdayStart >= w.weekdayEnd || w.satStart >= w.satEnd;
+  checks.push({
+    name: "Ventanas horarias coherentes",
+    status: badWindow ? "FAIL" : "OK",
+    detail: badWindow ? "La hora de inicio es posterior a la de cierre" : `L–V ${w.weekdayStart}:00–${w.weekdayEnd}:00 · Sáb ${w.satStart}:00–${w.satEnd}:00`,
+  });
+
+  const fails = checks.filter((c) => c.status === "FAIL").length;
+  const warns = checks.filter((c) => c.status === "WARN").length;
+  return { checks, score: Math.max(0, 100 - fails * 18 - warns * 6) };
+}
+
+// ─── Respaldos ───
+
+export const REQUIRED_KEYS: (keyof AppState)[] = [
+  "orgs", "debtors", "obligations", "promises", "conversations", "messages",
+  "payments", "templates", "campaigns", "audit", "activity", "automations",
+  "integrations", "checklist", "settings",
+];
+
+export function validateBackup(raw: string): { ok: true; state: AppState } | { ok: false; error: string } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { ok: false, error: "El archivo no es un JSON válido." };
+  }
+  const p = parsed as Partial<AppState>;
+  const missing = REQUIRED_KEYS.filter((k) => !Array.isArray(p[k]) && k !== "settings");
+  if (missing.length) return { ok: false, error: `Faltan colecciones requeridas: ${missing.join(", ")}` };
+  if (!p.settings || typeof p.settings !== "object") return { ok: false, error: "La sección de configuración es inválida." };
+  const base = p as AppState;
+  return {
+    ok: true,
+    state: {
+      ...base,
+      settings: { ...base.settings, security: base.settings.security ?? { twoFA: false, idleMinutes: 30, maxLoginAttempts: 5 } },
+    },
+  };
+}
+
+export function backupFilename() {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `cobraia-respaldo-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`;
+}
+
+// ─── Priorización de contactabilidad ───
+
+export function contactScore(balance: number, daysOverdue: number, risk: RiskLevel): number {
+  const b = Math.min(55, Math.round(balance / 60_000));
+  const m = Math.min(30, Math.round(daysOverdue / 8));
+  const r = risk === "HIGH" ? 15 : risk === "MEDIUM" ? 8 : 0;
+  return Math.min(100, b + m + r);
+}
+
+export function nextWindowLabel(now: Date, w: ContactWindows): string {
+  const day = now.getDay();
+  const h = now.getHours();
+  if (day === 6 && h < w.satStart) return `hoy · ${w.satStart}:00`;
+  if (day === 0) return `lunes · ${w.weekdayStart}:00`;
+  if (day === 6 || h >= w.weekdayEnd) {
+    if (day === 5 || day === 6) return `lunes · ${w.weekdayStart}:00`;
+    return `mañana · ${day === 5 ? w.weekdayStart : day + 1 === 6 ? w.satStart : w.weekdayStart}:00`;
+  }
+  return `hoy · ${w.weekdayStart}:00`;
 }

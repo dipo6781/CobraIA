@@ -326,12 +326,137 @@ export function seedState(): AppState {
       { id: "ev7", at: t(-5 * H), kind: "ai", text: "IA compartió medios de pago oficiales con Natalia Pérez" },
     ],
 
+    automations: [
+      {
+        id: "auto1", name: "Alerta de promesa incumplida", trigger: "PROMISE_BROKEN", action: "NOTIFICAR",
+        description: "Notifica al supervisor, agrega el caso a la cola de seguimiento y deja traza en auditoría.",
+        enabled: true, runs: 3, lastRunAt: t(-1.4 * D),
+      },
+      {
+        id: "auto2", name: "Recordatorio ético 48 h antes", trigger: "PROMISE_DUE_48H", action: "RECORDATORIO",
+        description: "Encola un recordatorio por WhatsApp respetando la ventana horaria y el límite diario de contacto.",
+        enabled: true, runs: 11, lastRunAt: t(-6 * H),
+      },
+      {
+        id: "auto3", name: "Bloqueo inmediato por opt-out", trigger: "OPT_OUT", action: "BLOQUEO",
+        description: "Suspende todos los mensajes hacia la persona, cierra sus conversaciones y audita el bloqueo.",
+        enabled: true, runs: 2, lastRunAt: t(-2.03 * D),
+      },
+      {
+        id: "auto4", name: "Cola humana con SLA", trigger: "ESCALATION", action: "ESCALAR",
+        description: "Asigna la conversación a la cola de agentes y alerta si no hay respuesta humana en 4 horas.",
+        enabled: true, runs: 5, lastRunAt: t(-2.1 * H),
+      },
+      {
+        id: "auto5", name: "Pago sin validar > 72 h", trigger: "PAYMENT_PENDING_72H", action: "NOTIFICAR",
+        description: "Recuerda al cliente empresarial validar el pago reportado y lo marca en el panel de conciliación.",
+        enabled: true, runs: 1, lastRunAt: t(-3.2 * D),
+      },
+      {
+        id: "auto6", name: "Cartera nueva de alto riesgo", trigger: "NEW_DEBTOR_90D", action: "AUDITORIA",
+        description: "Obligaciones importadas con 90+ días de mora pasan primero por revisión humana antes de contactarse.",
+        enabled: false, runs: 0,
+      },
+    ],
+
+    runs: [
+      { id: "run1", ruleId: "auto2", ruleName: "Recordatorio ético 48 h antes", at: t(-6 * H), detail: "2 promesas por vencer → recordatorios encolados dentro de ventana", result: "OK" },
+      { id: "run2", ruleId: "auto4", ruleName: "Cola humana con SLA", at: t(-2.1 * H), detail: "Felipe Gómez escalado → asignado a cola con SLA de 4 h", result: "OK" },
+      { id: "run3", ruleId: "auto3", ruleName: "Bloqueo inmediato por opt-out", at: t(-2.03 * D), detail: "Jorge Enrique Díaz → 2 conversaciones cerradas y bloqueadas", result: "OK" },
+      { id: "run4", ruleId: "auto2", ruleName: "Recordatorio ético 48 h antes", at: t(-26 * H), detail: "1 recordatorio bloqueado por límite diario de contacto", result: "BLOQUEADO" },
+      { id: "run5", ruleId: "auto1", ruleName: "Alerta de promesa incumplida", at: t(-1.4 * D), detail: "Andrés Rojas incumplió promesa de $250.000 → supervisor notificado", result: "OK" },
+    ],
+
+    integrations: [
+      {
+        id: "int-wa", name: "WhatsApp Cloud API", vendor: "Meta for Developers", purpose: "Envío y recepción de mensajes vía webhook verificado",
+        status: "CONECTADO", lastTestAt: t(-2 * H), latencyMs: 212,
+        fields: [
+          { key: "phoneId", label: "Phone Number ID", value: "106540352347229" },
+          { key: "verifyToken", label: "Verify token (webhook)", value: "CBR-verify-7f3a", secret: true },
+          { key: "token", label: "Token de acceso permanente", value: "EAAG7xZA9kJ4BO4ZBwXtK2mQpL7hD", secret: true },
+        ],
+      },
+      {
+        id: "int-ai", name: "Motor de IA ética", vendor: "OpenAI", purpose: "Respuestas sugeridas con salida estructurada y escalamiento",
+        status: "CONECTADO", lastTestAt: t(-4 * H), latencyMs: 640,
+        fields: [
+          { key: "apiKey", label: "API key", value: "sk-proj-cobraia-demo-9Kd2mXt", secret: true },
+          { key: "model", label: "Modelo", value: "gpt-4o-mini" },
+          { key: "temperature", label: "Temperatura", value: "0.2" },
+        ],
+      },
+      {
+        id: "int-smtp", name: "Correo transaccional", vendor: "SendGrid", purpose: "Resúmenes diarios, alertas de promesas y reportes programados",
+        status: "PENDIENTE",
+        fields: [
+          { key: "host", label: "Servidor SMTP", value: "smtp.sendgrid.net:587" },
+          { key: "apiKey", label: "API key", value: "SG.pendiente-de-configurar", secret: true },
+        ],
+      },
+      {
+        id: "int-pse", name: "Pasarela de pagos", vendor: "ACH Colombia · PSE", purpose: "Validación de referencias de pago reportadas por deudores",
+        status: "PENDIENTE",
+        fields: [
+          { key: "merchant", label: "Código de comercio", value: "Por asignar" },
+          { key: "apiKey", label: "Clave de integración", value: "pendiente", secret: true },
+        ],
+      },
+      {
+        id: "int-db", name: "Base de datos", vendor: "Supabase · PostgreSQL", purpose: "Persistencia con aislamiento por organización (RLS)",
+        status: "CONECTADO", lastTestAt: t(-0.4 * H), latencyMs: 38,
+        fields: [
+          { key: "url", label: "URL del proyecto", value: "https://cobraia-demo.supabase.co" },
+          { key: "anonKey", label: "Anon key", value: "eyJhbGciOiJIUzI1NiJ9.demo", secret: true },
+        ],
+      },
+    ],
+
+    checklist: [
+      // ── Fase 1 · MVP demo (este build) ──
+      { id: "ck01", phase: 1, area: "Funcional", title: "Modelo de datos multiempresa", detail: "Organizaciones, deudores, obligaciones, promesas, conversaciones, pagos y auditoría con separación por empresa.", done: true },
+      { id: "ck02", phase: 1, area: "Funcional", title: "CRUD completo + importación CSV", detail: "Altas, ediciones y bajas con validación, previsualización, duplicados y resumen de importación.", done: true },
+      { id: "ck03", phase: 1, area: "Funcional", title: "Inbox WhatsApp con IA ética", detail: "Respuestas sugeridas con confianza e intención, toma/devolución humana y acciones rápidas.", done: true },
+      { id: "ck04", phase: 1, area: "Operativa", title: "Motor de cumplimiento en la interfaz", detail: "Ventana horaria, un contacto diario, opt-out y escalamientos verificados antes de cada envío.", done: true },
+      { id: "ck05", phase: 1, area: "Funcional", title: "Informes en PDF, HTML, MD y CSV", detail: "Centro de informes con vista previa, gráficos embebidos y exportación multiformato.", done: true },
+      { id: "ck06", phase: 1, area: "Operativa", title: "Automatizaciones basadas en eventos", detail: "Reglas por promesas, opt-out, escalamientos y pagos, con bitácora de ejecuciones.", done: true },
+      { id: "ck07", phase: 1, area: "Técnica", title: "Respaldo y restauración de datos", detail: "Exportación JSON validada, autoguardado diario y restablecimiento de la demo.", done: true },
+      { id: "ck08", phase: 1, area: "Técnica", title: "Diagnóstico de integridad y centro de errores", detail: "Chequeos referenciales, puntaje de salud y captura de errores con bitácora local.", done: true },
+      { id: "ck09", phase: 1, area: "Seguridad", title: "Controles de acceso en la demo", detail: "Roles, bloqueo por intentos fallidos, 2FA simulada y cierre de sesión por inactividad.", done: true },
+      // ── Fase 2 · Producción ──
+      { id: "ck10", phase: 2, area: "Técnica", title: "Migrar a Next.js 15 + Server Actions", detail: "Reemplazar el store local por acciones de servidor con validación Zod en cada mutación.", done: false },
+      { id: "ck11", phase: 2, area: "Técnica", title: "PostgreSQL en Supabase con Prisma", detail: "Esquema relacional del modelo de datos con migraciones versionadas y ambientes dev/stage/prod.", done: false },
+      { id: "ck12", phase: 2, area: "Seguridad", title: "Row Level Security por organización", detail: "Políticas RLS que filtren toda consulta por organizationId desde la base, nunca desde el cliente.", done: false },
+      { id: "ck13", phase: 2, area: "Seguridad", title: "Supabase Auth + JWT con roles", detail: "Autenticación real, sesión con expiración, claims de rol y revocación por dispositivo.", done: false },
+      { id: "ck14", phase: 2, area: "Técnica", title: "Webhook de Meta verificado y firmado", detail: "Validación de hub.verify_token y firma X-Hub-Signature-256 antes de procesar mensajes.", done: false },
+      { id: "ck15", phase: 2, area: "Funcional", title: "OpenAI con salida estructurada", detail: "JSON schema estricto, moderación de salida y registro de tokens/costos por organización.", done: false },
+      { id: "ck16", phase: 2, area: "Operativa", title: "Jobs programados (Vercel Cron)", detail: "Recordatorios 48 h, promesas vencidas nocturnas y resumen diario por correo.", done: false },
+      { id: "ck17", phase: 2, area: "Operativa", title: "Revisión jurídica de reglas", detail: "Abogado colombiano valida ventanas horarias, scripts y políticas de escalamiento por cliente.", done: false },
+      { id: "ck18", phase: 2, area: "Seguridad", title: "Cumplimiento Ley 1581 de 2012", detail: "Registro de bases de datos ante la SIC, política de tratamiento y procedimientos ARCO.", done: false },
+      { id: "ck19", phase: 2, area: "Seguridad", title: "DPA con cada cliente Pyme", detail: "Contrato de transmisión de datos y responsabilidades como procesador (Ley 1581, Decreto 1377).", done: false },
+      { id: "ck20", phase: 2, area: "Técnica", title: "Observabilidad y alertas", detail: "Sentry para errores, healthchecks del webhook y alertas de cola de mensajes caídos.", done: false },
+      { id: "ck21", phase: 2, area: "Seguridad", title: "Rate limiting y WAF", detail: "Límites por IP/organización en endpoints públicos y protección contra abuso del webhook.", done: false },
+      { id: "ck22", phase: 2, area: "Funcional", title: "Validación de pagos con pasarela/PSE", detail: "Confirmación de referencias con ACH antes de marcar conciliado; nunca confiar solo en el texto.", done: false },
+      // ── Fase 3 · Escala ──
+      { id: "ck23", phase: 3, area: "Funcional", title: "Scoring ML de contactabilidad", detail: "Modelo que prioriza horario, canal y probabilidad de promesa cumplida por deudor.", done: false },
+      { id: "ck24", phase: 3, area: "Funcional", title: "Canal de voz con consentimiento", detail: "Llamadas salientes solo con opt-in explícito, grabación cifrada y transcripción.", done: false },
+      { id: "ck25", phase: 3, area: "Operativa", title: "Notificaciones judiciales electrónicas", detail: "Integración con servicios de notificación para procesos que lo requieran, con cadena de custodia.", done: false },
+      { id: "ck26", phase: 3, area: "Técnica", title: "BI embebido (Metabase/Superset)", detail: "Tableros self-service por cliente con aislamiento de datos y caché programada.", done: false },
+      { id: "ck27", phase: 3, area: "Seguridad", title: "Auditoría inmutable (WORM)", detail: "Bitácora de accesos y mutaciones con sellado de tiempo y retención legal configurable.", done: false },
+      { id: "ck28", phase: 3, area: "Seguridad", title: "SSO / SAML para clientes empresa", detail: "Federación de identidad para clientes con directorio corporativo.", done: false },
+      { id: "ck29", phase: 3, area: "Técnica", title: "DR multi-región y backups cifrados", detail: "Réplica de lectura en otra región, backups diarios cifrados con verificación de restauración.", done: false },
+      { id: "ck30", phase: 3, area: "Operativa", title: "App móvil para agentes en campo", detail: "Cola de tareas offline-first con sincronización y verificación de cumplimiento local.", done: false },
+      { id: "ck31", phase: 3, area: "Técnica", title: "Pruebas de carga y chaos", detail: "Escenarios de pico en webhook (10x) y caída de proveedor de IA con degradación elegante.", done: false },
+      { id: "ck32", phase: 3, area: "Seguridad", title: "Pentest anual + programa de disclosure", detail: "Pruebas de intrusión externas y canal responsable de reporte de vulnerabilidades.", done: false },
+    ],
+
     settings: {
       windows: { weekdayStart: 7, weekdayEnd: 19, satStart: 8, satEnd: 15, sundayBlocked: true, maxDailyContacts: 1 },
       whatsapp: { connected: true, number: "+57 310 555 0123", quality: "ALTA" },
       notifyPromises: true,
       notifyEscalations: true,
       dailySummary: false,
+      security: { twoFA: false, idleMinutes: 30, maxLoginAttempts: 5 },
     },
   };
 }

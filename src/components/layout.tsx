@@ -3,10 +3,11 @@ import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, Building2, Users, FileText, CalendarCheck, MessageCircle, Wallet,
   Megaphone, Sparkles, BarChart3, ShieldCheck, Settings, LogOut, Menu, X,
-  Search, RotateCcw, ChevronRight, GraduationCap,
+  Search, RotateCcw, ChevronRight, GraduationCap, Radar, FileBarChart2, Wrench,
 } from "lucide-react";
 import { useApp } from "../lib/store";
 import { useTour } from "./tutorial";
+import { pushError } from "../lib/core";
 import type { Session } from "../lib/store";
 import { ROLE_LABEL, windowState, daysUntil, money } from "../lib/core";
 import { Avatar, Badge, ToastHost } from "./ui";
@@ -30,10 +31,13 @@ const NAV: NavItem[] = [
   { to: "/promesas", label: "Promesas de pago", icon: CalendarCheck, group: "Recuperación", roles: ["ADMIN", "SUPERVISOR", "AGENT"] },
   { to: "/conversaciones", label: "Conversaciones", icon: MessageCircle, group: "Recuperación", roles: ["ADMIN", "SUPERVISOR", "AGENT", "CLIENT"], tour: "nav-conversaciones" },
   { to: "/pagos", label: "Pagos y recaudos", icon: Wallet, group: "Recuperación", roles: ["ADMIN", "SUPERVISOR", "AGENT", "CLIENT"] },
+  { to: "/operaciones", label: "Operaciones", icon: Radar, group: "Recuperación", roles: ["ADMIN", "SUPERVISOR", "AGENT"] },
   { to: "/campanas", label: "Campañas", icon: Megaphone, group: "Crecimiento", roles: ["ADMIN"] },
   { to: "/plantillas", label: "Plantillas IA", icon: Sparkles, group: "Crecimiento", roles: ["ADMIN", "SUPERVISOR"] },
   { to: "/reportes", label: "Reportes", icon: BarChart3, group: "Análisis", roles: ["ADMIN", "SUPERVISOR", "CLIENT"], tour: "nav-reportes" },
+  { to: "/informes", label: "Centro de informes", icon: FileBarChart2, group: "Análisis", roles: ["ADMIN", "SUPERVISOR", "CLIENT"] },
   { to: "/cumplimiento", label: "Cumplimiento", icon: ShieldCheck, group: "Gobierno", roles: ["ADMIN", "SUPERVISOR", "AGENT"], tour: "nav-cumplimiento" },
+  { to: "/sistema", label: "Sistema", icon: Wrench, group: "Gobierno", roles: ["ADMIN"] },
   { to: "/configuracion", label: "Configuración", icon: Settings, group: "Gobierno", roles: ["ADMIN"] },
 ];
 
@@ -182,6 +186,38 @@ export default function AppShell() {
     setDrawer(false);
     window.scrollTo(0, 0);
   }, [loc.pathname]);
+
+  // Centro de errores: captura fallos globales
+  useEffect(() => {
+    const onErr = (e: ErrorEvent) => pushError(e.message || "Error desconocido en la interfaz", "window", window.location.hash);
+    const onRej = (e: PromiseRejectionEvent) =>
+      pushError(String((e.reason as Error)?.message ?? e.reason ?? "Promesa rechazada"), "promise", window.location.hash);
+    window.addEventListener("error", onErr);
+    window.addEventListener("unhandledrejection", onRej);
+    return () => {
+      window.removeEventListener("error", onErr);
+      window.removeEventListener("unhandledrejection", onRej);
+    };
+  }, []);
+
+  // Cierre de sesión por inactividad
+  const idleMinutes = data.settings.security?.idleMinutes ?? 0;
+  useEffect(() => {
+    if (!idleMinutes || !session) return;
+    let t: ReturnType<typeof setTimeout>;
+    const reset = () => {
+      clearTimeout(t);
+      t = setTimeout(() => logout(), idleMinutes * 60_000);
+    };
+    reset();
+    const evs = ["mousemove", "keydown", "click", "scroll"];
+    evs.forEach((ev) => window.addEventListener(ev, reset));
+    return () => {
+      clearTimeout(t);
+      evs.forEach((ev) => window.removeEventListener(ev, reset));
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idleMinutes, session]);
 
   if (!session) return null;
 

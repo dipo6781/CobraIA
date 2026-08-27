@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Send, Bot, UserRound, Archive, Wand2, RefreshCw, ShieldAlert, PhoneOff,
   ArrowLeft, CheckCheck, Coins, CalendarPlus, UserCheck, MessagesSquare, X,
@@ -78,6 +79,13 @@ export default function Conversations() {
         return lb - la;
       });
   }, [data, filter, q]);
+
+  // deep-link desde Operaciones (?conv=id)
+  const [sp] = useSearchParams();
+  useEffect(() => {
+    const c = sp.get("conv");
+    if (c && list.some((x) => x.id === c)) setSelId(c);
+  }, [sp, list]);
 
   // seleccionar primera conversación
   useEffect(() => {

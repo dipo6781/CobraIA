@@ -100,12 +100,13 @@ function DemoChat() {
 }
 
 export default function Login() {
-  const { login, register, session } = useApp();
+  const { login, register, session, verifyCode, demoCode } = useApp();
   const nav = useNavigate();
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<"login" | "register" | "code">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -126,9 +127,17 @@ export default function Login() {
     setLoading(true);
     setTimeout(() => {
       const err = login(email, password);
-      if (err) { setError(err); setLoading(false); }
+      if (err === "2FA") { setMode("code"); setCode(""); setError(null); setLoading(false); }
+      else if (err) { setError(err); setLoading(false); }
       else nav("/");
     }, 650);
+  };
+
+  const submitCode = (e: React.FormEvent) => {
+    e.preventDefault();
+    const err = verifyCode(code);
+    if (err) setError(err);
+    else nav("/");
   };
 
   const quick = (em: string) => {
@@ -138,7 +147,8 @@ export default function Login() {
     setLoading(true);
     setTimeout(() => {
       const err = login(em, "cobra123");
-      if (!err) nav("/");
+      if (err === "2FA") { setMode("code"); setCode(""); setError(null); setLoading(false); }
+      else if (!err) nav("/");
       else { setError(err); setLoading(false); }
     }, 500);
   };
@@ -201,41 +211,76 @@ export default function Login() {
           </div>
 
           <h1 className="font-display font-extrabold text-[27px] text-navy tracking-tight">
-            {mode === "login" ? "Entra a tu panel" : "Crea tu cuenta de prueba"}
+            {mode === "code" ? "Verificación en dos pasos" : mode === "login" ? "Entra a tu panel" : "Crea tu cuenta de prueba"}
           </h1>
           <p className="text-[13.5px] text-body mt-1.5">
-            {mode === "login" ? "Gestiona tu cartera con recuperación responsable." : "Explora COBRAIA con datos demo en segundos."}
+            {mode === "code" ? "Ingresa el código para completar tu ingreso." : mode === "login" ? "Gestiona tu cartera con recuperación responsable." : "Explora COBRAIA con datos demo en segundos."}
           </p>
 
-          <form onSubmit={submit} className="card p-5 mt-6 space-y-4 shadow-[0_18px_44px_-24px_rgba(18,59,99,0.35)]">
+          <form onSubmit={mode === "code" ? submitCode : submit} className="card p-5 mt-6 space-y-4 shadow-[0_18px_44px_-24px_rgba(18,59,99,0.35)]">
+            {mode === "code" && (
+              <>
+                <div className="rounded-[12px] border border-navy2/30 bg-sky/60 px-4 py-3.5">
+                  <p className="text-[10px] font-extrabold text-navy2 uppercase tracking-[0.14em]">Código de verificación · demo</p>
+                  <p className="font-display font-extrabold text-[26px] text-navy tracking-[0.3em] mt-1">{demoCode ?? "••••••"}</p>
+                  <p className="text-[10.5px] font-semibold text-faint mt-1">En producción llegaría por SMS o app autenticadora, nunca en pantalla.</p>
+                </div>
+                <div>
+                  <label className="label">Código de 6 dígitos</label>
+                  <input
+                    className="input !text-center !text-[18px] !tracking-[0.4em] font-extrabold"
+                    value={code}
+                    maxLength={6}
+                    autoFocus
+                    onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                    placeholder="••••••"
+                  />
+                </div>
+              </>
+            )}
             {mode === "register" && (
               <div>
                 <label className="label">Nombre completo</label>
                 <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej. Mariana Rodríguez" />
               </div>
             )}
-            <div>
-              <label className="label">Correo</label>
-              <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@empresa.co" />
-            </div>
-            <div>
-              <div className="flex items-center justify-between">
-                <label className="label">Contraseña</label>
-                {mode === "login" && <span className="text-[11px] font-bold text-navy2">demo: cobra123</span>}
-              </div>
-              <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
-            </div>
+            {mode !== "code" && (
+              <>
+                <div>
+                  <label className="label">Correo</label>
+                  <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@empresa.co" />
+                </div>
+                <div>
+                  <div className="flex items-center justify-between">
+                    <label className="label">Contraseña</label>
+                    {mode === "login" && <span className="text-[11px] font-bold text-navy2">demo: cobra123</span>}
+                  </div>
+                  <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
+                </div>
+              </>
+            )}
             {error && (
               <p className="anim-pop text-[12.5px] font-bold text-risk bg-risk-soft border border-risk/20 rounded-[10px] px-3.5 py-2.5">{error}</p>
             )}
             <button className="btn-primary w-full !py-3 text-[13.5px]" disabled={loading}>
-              {loading ? <Spin /> : <>{mode === "login" ? "Iniciar sesión" : "Crear cuenta"} <ArrowRight size={15} /></>}
+              {loading ? <Spin /> : <>{mode === "login" ? "Iniciar sesión" : mode === "code" ? "Verificar código" : "Crear cuenta"} <ArrowRight size={15} /></>}
             </button>
             <p className="text-center text-[12.5px] font-semibold text-body">
-              {mode === "login" ? "¿Nueva en COBRAIA?" : "¿Ya tienes cuenta?"}{" "}
-              <button type="button" onClick={() => { setMode(mode === "login" ? "register" : "login"); setError(null); }} className="text-navy2 font-extrabold hover:underline cursor-pointer">
-                {mode === "login" ? "Regístrate gratis" : "Inicia sesión"}
-              </button>
+              {mode === "code" ? (
+                <>
+                  ¿No era tu cuenta?{" "}
+                  <button type="button" onClick={() => { setMode("login"); setError(null); }} className="text-navy2 font-extrabold hover:underline cursor-pointer">
+                    Volver al inicio de sesión
+                  </button>
+                </>
+              ) : (
+                <>
+                  {mode === "login" ? "¿Nueva en COBRAIA?" : "¿Ya tienes cuenta?"}{" "}
+                  <button type="button" onClick={() => { setMode(mode === "login" ? "register" : "login"); setError(null); }} className="text-navy2 font-extrabold hover:underline cursor-pointer">
+                    {mode === "login" ? "Regístrate gratis" : "Inicia sesión"}
+                  </button>
+                </>
+              )}
             </p>
           </form>
 
